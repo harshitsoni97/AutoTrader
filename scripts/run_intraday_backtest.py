@@ -110,7 +110,8 @@ def simulate_intraday(candles: list[dict], plan_entry: float, stop_dist: float,
     for c in candles:
         hi, lo = c["high"], c["low"]
         if lo <= stop:                                   # worst-case: stop first
-            realized += pos * (stop * (1 - slip) - fill)
+            stop_fill = min(stop, c["open"])             # gap-through: real fill is the gap, not the stop
+            realized += pos * (stop_fill * (1 - slip) - fill)
             pos = 0.0
             outcome = "stop" if not half_done else "t1_then_stop"
             break

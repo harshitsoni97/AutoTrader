@@ -108,7 +108,8 @@ def simulate_orb(candles: list[dict], or_min: int, interval: int, vol_mult: floa
 
     for c in candles[entry_idx + 1:]:
         if stop is not None and c["low"] <= stop:   # worst-case: stop before target in a bar
-            return {"setup": True, "outcome": "stop", "pnl_pct": _ret(stop * (1 - slip)),
+            stop_fill = min(stop, c.get("open", stop))   # gap-through: fill at the gap, not the stop
+            return {"setup": True, "outcome": "stop", "pnl_pct": _ret(stop_fill * (1 - slip)),
                     "entry": entry, "or_rng": or_rng}
         if exit_mode == "target" and c["high"] >= target:
             return {"setup": True, "outcome": "target", "pnl_pct": _ret(target * (1 - slip)),

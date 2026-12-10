@@ -60,7 +60,8 @@ def simulate_symbol(daily: list[dict], cfg: MeanRevConfig, max_hold: int,
             lo = float(rows[j].get("low", rows[j]["close"]))
             hi = float(rows[j].get("high", rows[j]["close"]))
             if lo <= stop:
-                exit_px, reason = stop, "stop"; break
+                exit_px = min(stop, float(rows[j].get("open", stop)))  # gap-through: fill at the gap
+                reason = "stop"; break
             if hi >= target:
                 exit_px, reason = target, "target"; break
             exit_px = float(rows[j]["close"])
