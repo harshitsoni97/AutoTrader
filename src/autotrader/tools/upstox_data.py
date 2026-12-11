@@ -431,6 +431,29 @@ def _get_nearest_expiry(symbol: str) -> str | None:
     return min(future_expiries)
 
 
+def oi_walls(strike_records: list[dict], spot: float) -> dict:
+    """OI-based support/resistance from the option chain — the levels desk traders watch.
+
+    The strike with the largest CALL open interest ABOVE spot acts as a resistance magnet
+    (call writers defend it); the largest PUT OI BELOW spot acts as support (put writers
+    defend it). Pure. Returns {resistance, resistance_oi, support, support_oi} (levels
+    None if not determinable). This is market STRUCTURE for a cash long: don't set a target
+    above a heavy call wall, and a put wall below is a natural stop reference.
+    """
+    out = {"resistance": None, "resistance_oi": 0, "support": None, "support_oi": 0}
+    if not strike_records or spot <= 0:
+        return out
+    calls_above = [(r["strike"], r.get("ce_oi", 0)) for r in strike_records if r["strike"] >= spot]
+    puts_below = [(r["strike"], r.get("pe_oi", 0)) for r in strike_records if r["strike"] <= spot]
+    if calls_above:
+        k, oi = max(calls_above, key=lambda x: x[1])
+        out["resistance"], out["resistance_oi"] = k, oi
+    if puts_below:
+        k, oi = max(puts_below, key=lambda x: x[1])
+        out["support"], out["support_oi"] = k, oi
+    return out
+
+
 def get_max_pain(instrument_key: str, expiry: str) -> float | None:
     """Fetch max pain strike from Upstox API."""
     today_str = date.today().isoformat()
@@ -584,6 +607,7 @@ def get_options_chain(symbol: str = "Nifty 50") -> dict[str, Any] | None:
         "spot": spot,
         "total_call_oi": total_call_oi,
         "total_put_oi": total_put_oi,
+        "oi_walls": oi_walls(strike_records, spot),   # support/resistance from OI
         "source": "upstox",
     }
 
