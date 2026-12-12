@@ -5,6 +5,39 @@ Newest first. This is the human-readable companion to the pick-attribution log.
 
 ---
 
+## 2026-12-12 — HOSTILE ORB REVIEW: the +0.29%/trade edge is likely NOT real ⚠️⚠️
+
+Ran a fresh adversarial review of ORB (our one "validated" edge). Verdict: **overstated,
+probably to ~0 after honest frictions.** The discipline caught our own prized strategy.
+
+**#1 (fatal): entry-fill fiction.** Backtest confirms the breakout on a bar CLOSING above
+OR-high (`backtest_orb.py:89`) but fills the entry at `or_high` (`:95`) — a price strictly
+BELOW the confirming close. Live can't do that: it books at the confirmed breakout print
+(higher) via orb_scan/entry. The fill gap (~15–40 bps/trade) alone rivals the entire 29 bps.
+Demo (synthetic): or_high-fill +1.45% vs honest close-fill +0.33% on the same breakout.
+
+**#2 live signal ≠ backtested signal.** Backtest = closed-bar + fixed 5-min candle volume.
+Live = intra-bar last_price trigger + cumulative full-quote volume delta over a variable
+poll window. The validated filter is not the one running live.
+
+**#3 overfit/multiple-testing.** The shipped params (vol_mult 1.5, stop 2×OR) are the
+cherry-picked grid winner; no saved grid output to judge against.
+
+**#4 single ~90-day long-only regime** (130-day intraday cap); long breakouts flatter in an
+up-tape. **#5 costs defaulted to 0** in the harness, headline untraceable (no saved report).
+**#6/#7 live population & exits differ** (throttle/guards/caps; hold-to-close + wide stop +
+placeholder 1.5x/2x targets). **#8 intrabar/gap handling OK** (our fix). **#9 survivorship MINOR.**
+
+**The corroborating evidence we already had:** live ORB was net ~breakeven over ~10 trades,
+NOT +0.29%/trade. The live record quietly agreed with the review all along.
+
+**FIX SHIPPED:** `backtest_orb.py` now has `--entry-fill` (default **close** = honest;
+or_high = legacy optimistic) and realistic default `--cost-bps 10`. Re-run on OCI with the
+honest fill; expectation: little/no edge survives. If so, ORB is NOT a live edge and should
+be demoted from "validated" — a hard but correct call. This is exactly what validation is for.
+
+---
+
 ## 2026-12-12 — Toolkit: permutation test + sector-momentum v2 + structure (learned from 2 repos) 🔧
 
 Reviewed options-strategy-radar and awesome-claude-trading. Neither taught us rigor (we're

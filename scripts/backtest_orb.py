@@ -67,7 +67,7 @@ ORB_SYMBOLS = [
 def simulate_orb(candles: list[dict], or_min: int, interval: int, vol_mult: float,
                  rr: float, slip_bps: float, exit_mode: str = "target",
                  stop_mode: str = "or_low", stop_mult: float = 1.0,
-                 cost_bps: float = 0.0) -> dict | None:
+                 cost_bps: float = 0.0, entry_fill: str = "close") -> dict | None:
     """One day of ORB. candles = that day's intraday bars, ascending. None if no setup."""
     if not candles or len(candles) < (or_min // interval) + 2:
         return None
@@ -92,7 +92,14 @@ def simulate_orb(candles: list[dict], or_min: int, interval: int, vol_mult: floa
     if entry_idx is None:
         return {"setup": False, "pnl_pct": None}
 
-    entry = or_high * (1 + slip)          # enter on the break, adverse slippage
+    # Entry fill. "close" (HONEST default): the breakout is only CONFIRMED at the bar
+    # close, and live books at/after that print — so fill at the breakout bar's close.
+    # "or_high" (legacy, OPTIMISTIC): fills at the trigger level, a price strictly below
+    # the confirming close — look-ahead that flatters the edge (hostile review finding #1).
+    if entry_fill == "or_high":
+        entry = or_high * (1 + slip)
+    else:
+        entry = candles[entry_idx]["close"] * (1 + slip)
     # Stop placement: OR low (tight), a multiple of OR range below entry (wider), or none.
     if stop_mode == "none":
         stop = None
@@ -186,8 +193,11 @@ def main():
     ap.add_argument("--stop-mode", choices=["or_low", "range_mult", "none"], default="or_low",
                     help="or_low=stop at OR low; range_mult=entry-mult*OR range; none=no stop")
     ap.add_argument("--stop-mult", type=float, default=1.0, help="range_mult: stop = entry - mult*OR range")
-    ap.add_argument("--cost-bps", type=float, default=0.0,
-                    help="round-trip transaction cost in bps (e.g. 10 = 0.10%% STT/brokerage/impact)")
+    ap.add_argument("--cost-bps", type=float, default=10.0,
+                    help="round-trip transaction cost in bps (10 = 0.10%% STT/brokerage/impact)")
+    ap.add_argument("--entry-fill", choices=["close", "or_high"], default="close",
+                    help="close=honest fill at the confirmed breakout bar's close (live-realistic); "
+                         "or_high=legacy optimistic fill at the trigger (flatters the edge)")
     ap.add_argument("--universe", choices=["orb", "broad"], default="orb")
     ap.add_argument("--out", default="reports/orb_backtest.json")
     args = ap.parse_args()
@@ -217,7 +227,8 @@ def main():
                 uncond_naive.append(nv_all)          # every day → pure long-beta
             res = simulate_orb(dc, args.or_min, args.interval, args.vol_mult, args.rr,
                                args.slip_bps, exit_mode=args.exit, stop_mode=args.stop_mode,
-                               stop_mult=args.stop_mult, cost_bps=args.cost_bps)
+                               stop_mult=args.stop_mult, cost_bps=args.cost_bps,
+                               entry_fill=args.entry_fill)
             if not res or not res.get("setup"):
                 continue
             trades.append({"date": d, "symbol": sym, "pnl": res["pnl_pct"], "outcome": res["outcome"]})
