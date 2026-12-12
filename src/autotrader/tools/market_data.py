@@ -170,6 +170,6 @@ def get_sector_etf_data() -> dict[str, list[dict]]:
     }
     result: dict[str, list[dict]] = {}
     for sector, ticker in sector_map.items():
-        rows = _yf_download(ticker, period="10d")
+        rows = _yf_download(ticker, period="1y")   # 1y so sector-momentum v2 has history; old rank uses the tail
         result[sector] = rows if rows else _mock_ohlcv(sector, 15000, 10)
     return result

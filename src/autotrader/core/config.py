@@ -235,6 +235,20 @@ class SectorGateConfig(BaseModel):
     min_sector_pct: float = -0.4    # skip long if sector index is below this % on the day
 
 
+class SectorMomentumConfig(BaseModel):
+    """Sector-momentum v2 — robust long-only sector rotation (replaces the stale-sector rank).
+
+    The old rank weighted 1d/5d returns (short-term REVERSAL horizons) and bought the
+    sector that popped yesterday right as it mean-reverted (7/31 WIPRO/IT). v2 ranks on
+    blended multi-month momentum, skipping the recent week, with a trend filter. Default
+    DISABLED so the agent keeps old behavior until we validate; flip enabled=true.
+    """
+    enabled: bool = False
+    skip: int = 5                 # skip the most recent N days (dodge short-term reversal)
+    ma_period: int = 50           # trend filter: sector must be above this MA to be eligible
+    top_n: int = 3
+
+
 class TimeMachineConfig(BaseModel):
     """Pre-trade expectancy gate (Monte-Carlo + historical replay on recent bars).
 
@@ -285,6 +299,7 @@ class PlatformConfig(BaseModel):
     universe: UniverseConfig = Field(default_factory=UniverseConfig)
     orb: ORBConfig = Field(default_factory=ORBConfig)
     sector_gate: SectorGateConfig = Field(default_factory=SectorGateConfig)
+    sector_momentum: SectorMomentumConfig = Field(default_factory=SectorMomentumConfig)
     market_throttle: MarketThrottleConfig = Field(default_factory=MarketThrottleConfig)
     time_machine: TimeMachineConfig = Field(default_factory=TimeMachineConfig)
 
@@ -319,6 +334,9 @@ def load_config(config_root: Path | None = None) -> PlatformConfig:
     sector_gate_data = _load_yaml(root / "sector_gate.yaml").get("sector_gate", {})
     if os.getenv("SECTOR_GATE_ENABLED") is not None:
         sector_gate_data["enabled"] = os.getenv("SECTOR_GATE_ENABLED", "false").lower() == "true"
+    sector_momentum_data = _load_yaml(root / "sector_momentum.yaml").get("sector_momentum", {})
+    if os.getenv("SECTOR_MOMENTUM_ENABLED") is not None:
+        sector_momentum_data["enabled"] = os.getenv("SECTOR_MOMENTUM_ENABLED", "false").lower() == "true"
     market_throttle_data = _load_yaml(root / "market_throttle.yaml").get("market_throttle", {})
     if os.getenv("MARKET_THROTTLE_ENABLED") is not None:
         market_throttle_data["enabled"] = os.getenv("MARKET_THROTTLE_ENABLED", "false").lower() == "true"
@@ -365,6 +383,7 @@ def load_config(config_root: Path | None = None) -> PlatformConfig:
         universe=UniverseConfig(**universe_data),
         orb=ORBConfig(**orb_data),
         sector_gate=SectorGateConfig(**sector_gate_data),
+        sector_momentum=SectorMomentumConfig(**sector_momentum_data),
         market_throttle=MarketThrottleConfig(**market_throttle_data),
         time_machine=TimeMachineConfig(**time_machine_data),
     )

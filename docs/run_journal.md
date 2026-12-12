@@ -5,6 +5,29 @@ Newest first. This is the human-readable companion to the pick-attribution log.
 
 ---
 
+## 2026-12-12 — Toolkit: permutation test + sector-momentum v2 + structure (learned from 2 repos) 🔧
+
+Reviewed options-strategy-radar and awesome-claude-trading. Neither taught us rigor (we're
+stricter), but extracted the genuinely-useful bits, all market-agnostic:
+- **OI walls** (`oi_walls`) — option-chain support/resistance (India); and **price_structure**
+  — swing-S/R + round levels, the UK-portable version (no options needed).
+- **Permutation test** (`validation/permutation.py`) — shuffle_bars destroys price ORDER,
+  p_value checks a strategy's edge vanishes on structureless data. Catches overfits/bugs the
+  cost/look-ahead guards can't. Validated: momentum-on-pure-drift reads NOT significant.
+- **Sector-momentum v2** (`strategies/sector_momentum.py`) — ROOT-CAUSE FIX for the 7/31
+  stale-sector loss. The old rank used 1d/5d returns = short-term REVERSAL horizons (bought
+  yesterday's pop as it mean-reverted). v2: blended 1/3/6-month momentum, SKIP the recent
+  week, trend filter (above MA to be eligible), cross-sectional z-score. Validated on an
+  8-sector synthetic: genuine multi-month leaders rank top; a recent-1-day-spike sector (the
+  trap) scores NEGATIVE and is OUT of top-3; a downtrending sector is ineligible. Wired into
+  SectorRotationAgent behind `sector_momentum.enabled` (default OFF, legacy fallback); data
+  fetch extended to 1y so v2 has history.
+
+Also adopted the "graduation rule" idea for go-live: >=30 paper trades, paper Sharpe within
+half of backtest, kill-switch <2%. Next: validate v2 vs legacy on history, then ORB review.
+
+---
+
 ## 2026-10-23 — Strategist advisory LIVE (day 1) 🧭 + flat day
 
 First 🧭 advisory message fired. Call: favor MEAN_REVERSION, risk 0.8x, throttle -0.3,

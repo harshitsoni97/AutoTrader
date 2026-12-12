@@ -36,6 +36,32 @@ def sector_rotation_agent(state: TradingState) -> dict[str, Any]:
     sector_data = get_sector_etf_data()
     rankings: list[dict] = []
 
+    # Sector-momentum v2 (flagged): rank on blended multi-month momentum + trend filter,
+    # replacing the stale 1d/5d rank that caused the 7/31 reversal loss. Falls back to the
+    # old formula if disabled or if there isn't enough history.
+    try:
+        from autotrader.core.config import load_config
+        sm = load_config().sector_momentum
+    except Exception:
+        sm = None
+    if sm is not None and sm.enabled:
+        from autotrader.strategies.sector_momentum import rank_sectors
+        closes = {sec: [float(r["close"]) for r in rows if r.get("close")]
+                  for sec, rows in sector_data.items() if rows}
+        res = rank_sectors(closes, skip=sm.skip, ma_period=sm.ma_period, top_n=sm.top_n)
+        if res.get("top_sectors"):          # only use v2 when it produced a ranking
+            rankings = [{"sector": sec, "momentum_score": sc, "eligible": el,
+                         "method": "momentum_v2"} for sec, sc, el in res["ranking"]]
+            top_sectors = res["top_sectors"]
+            logger.info("[%s] Sector-momentum v2 top: %s", AGENT_NAME, top_sectors)
+            msg = create_message(source=AGENT_NAME, target="CatalystIntelligenceAgent",
+                                 payload={"top_sectors": top_sectors, "sector_rankings": rankings})
+            entry = audit_entry(agent=AGENT_NAME, action="sectors_ranked_momentum_v2",
+                                data={"top_sectors": top_sectors, "total_sectors": len(rankings)})
+            return {"top_sectors": top_sectors, "sector_rankings": rankings,
+                    "messages": [msg], "audit_trail": [entry]}
+        logger.warning("[%s] sector-momentum v2 produced no ranking — falling back to legacy", AGENT_NAME)
+
     for sector, rows in sector_data.items():
         if not rows:
             continue

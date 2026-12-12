@@ -1,0 +1,15 @@
+# Sector-momentum v2 — robust long-only sector rotation (replaces the stale-sector rank).
+#
+# The old rank weighted 1-day/5-day sector returns — SHORT horizons where the effect is
+# short-term REVERSAL, not momentum — so it bought the sector that popped yesterday right
+# as it mean-reverted (the 7/31 WIPRO/IT loss). v2 ranks on blended multi-month momentum
+# (1/3/6-month), SKIPS the most recent week (dodges short-term reversal), and applies a
+# trend filter (a sector must be above its MA to be eligible).
+#
+# Default DISABLED — the agent keeps legacy behavior until we validate v2.
+# Enable on OCI (env: SECTOR_MOMENTUM_ENABLED=true, or set enabled: true here).
+sector_momentum:
+  enabled: false
+  skip: 5          # skip the most recent N days
+  ma_period: 50    # trend filter: sector must be above this MA to be eligible
+  top_n: 3
